@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matiks — Update your posting calendar</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F7F6F3; --surface: #FFFFFF; --border: #E5E3DC; --border-strong: #C8C5BB;
+    --text: #1A1916; --text-muted: #7A7870; --text-light: #AEAB9F;
+    --accent: #2D6A4F; --accent-light: #EAF3EE; --accent-border: #A8D5BA;
+    --danger: #C0392B; --font: 'DM Sans', sans-serif; --mono: 'DM Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; padding: 0 0 80px; }
+  .top-bar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .logo { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
+  .logo span { color: var(--accent); }
+  .month-chip { font-family: var(--mono); font-size: 12px; color: var(--text-muted); background: var(--bg); border: 1px solid var(--border); padding: 4px 10px; border-radius: 6px; }
+  .container { max-width: 560px; margin: 0 auto; padding: 28px 20px 0; }
+  .welcome { margin-bottom: 28px; }
+  .welcome h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.03em; margin-bottom: 6px; line-height: 1.3; }
+  .welcome p { font-size: 14px; color: var(--text-muted); line-height: 1.6; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 14px; }
+  .card-label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-light); margin-bottom: 12px; }
+  input[type="text"], input[type="hidden"] { width: 100%; padding: 11px 14px; font-family: var(--font); font-size: 15px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 10px; outline: none; transition: border-color 0.15s; -webkit-appearance: none; }
+  input[type="text"]:focus { border-color: var(--accent); background: var(--surface); }
+  input::placeholder { color: var(--text-light); }
+  .platform-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .platform-btn { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface); cursor: pointer; font-family: var(--font); font-size: 13px; font-weight: 500; color: var(--text-muted); transition: all 0.12s; -webkit-tap-highlight-color: transparent; }
+  .platform-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .platform-btn.selected { border-color: var(--accent); background: var(--accent-light); color: var(--accent); }
+  .platform-icon { width: 20px; height: 20px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+  .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .cal-month { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
+  .cal-nav-btn { width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; color: var(--text-muted); transition: all 0.12s; }
+  .cal-nav-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-dow { text-align: center; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-light); padding: 4px 0 8px; }
+  .cal-day { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; border-radius: 8px; cursor: pointer; border: 1.5px solid transparent; color: var(--text-muted); transition: all 0.1s; -webkit-tap-highlight-color: transparent; position: relative; user-select: none; gap: 2px; }
+  .cal-day:hover:not(.empty):not(.past) { background: var(--bg); border-color: var(--border); color: var(--text); }
+  .cal-day.empty { cursor: default; } .cal-day.past { opacity: 0.3; cursor: default; }
+  .cal-day.today { color: var(--accent); font-weight: 700; }
+  .cal-day.selected { background: var(--accent-light); border-color: var(--accent-border); color: var(--accent); font-weight: 600; }
+  .cal-day .type-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+  .entries-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .entry-row { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; animation: slideIn 0.15s ease; }
+  @keyframes slideIn { from { opacity:0; transform: translateY(-4px); } to { opacity:1; transform: none; } }
+  .entry-date-badge { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--accent); background: var(--accent-light); border: 1px solid var(--accent-border); border-radius: 8px; padding: 5px 10px; flex-shrink: 0; min-width: 56px; text-align: center; }
+  .entry-type-group { display: flex; gap: 5px; flex: 1; flex-wrap: wrap; }
+  .type-pill { padding: 5px 11px; border: 1.5px solid var(--border); border-radius: 20px; background: var(--surface); cursor: pointer; font-family: var(--font); font-size: 12px; font-weight: 500; color: var(--text-muted); transition: all 0.1s; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+  .type-pill:hover { border-color: var(--border-strong); color: var(--text); }
+  .type-pill.selected { border-color: var(--accent); background: var(--accent-light); color: var(--accent); }
+  .entry-remove { background: none; border: none; cursor: pointer; color: var(--text-light); font-size: 18px; line-height: 1; padding: 0 2px; flex-shrink: 0; transition: color 0.1s; }
+  .entry-remove:hover { color: var(--danger); }
+  .hint-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding: 10px 12px; background: var(--bg); border-radius: 10px; border: 1px dashed var(--border-strong); }
+  .hint-row p { font-size: 12px; color: var(--text-light); line-height: 1.5; }
+  .selected-count { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding: 10px 12px; background: var(--accent-light); border: 1px solid var(--accent-border); border-radius: 10px; }
+  .count-text { font-size: 13px; font-weight: 500; color: var(--accent); }
+  .clear-btn { font-size: 12px; color: var(--text-muted); background: none; border: none; cursor: pointer; font-family: var(--font); text-decoration: underline; text-underline-offset: 2px; padding: 0; }
+  .clear-btn:hover { color: var(--danger); }
+  textarea { width: 100%; padding: 11px 14px; font-family: var(--font); font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 10px; outline: none; resize: none; min-height: 80px; transition: border-color 0.15s; line-height: 1.5; }
+  textarea:focus { border-color: var(--accent); background: var(--surface); }
+  textarea::placeholder { color: var(--text-light); }
+  .submit-btn { width: 100%; padding: 15px; background: var(--accent); color: #fff; border: none; border-radius: 12px; font-family: var(--font); font-size: 16px; font-weight: 600; cursor: pointer; letter-spacing: -0.01em; transition: all 0.15s; margin-top: 6px; }
+  .submit-btn:hover:not(:disabled) { background: #236040; transform: translateY(-1px); }
+  .submit-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .footer-note { text-align: center; font-size: 12px; color: var(--text-light); margin-top: 16px; line-height: 1.6; }
+  .step-indicator { display: flex; gap: 6px; margin-bottom: 24px; }
+  .step-dot { height: 3px; flex: 1; border-radius: 2px; background: var(--border); transition: background 0.2s; }
+  .type-legend { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .type-legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-muted); }
+  .type-legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .success-screen { display: none; padding: 48px 0; text-align: center; }
+  .success-icon { width: 64px; height: 64px; background: var(--accent-light); border: 2px solid var(--accent-border); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; font-size: 28px; }
+  .success-screen h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.03em; margin-bottom: 8px; }
+  .success-screen p { font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; }
+  .summary-table { width: 100%; border-collapse: collapse; text-align: left; }
+  .summary-table th { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-light); padding: 6px 10px; border-bottom: 1px solid var(--border); }
+  .summary-table td { font-size: 13px; color: var(--text); padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .summary-table tr:last-child td { border-bottom: none; }
+  .edit-link-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin: 16px 0 0; text-align: left; }
+  .edit-link-box .lbl { font-size: 11px; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-bottom: 6px; }
+  .edit-link-box .link { font-family: var(--mono); font-size: 12px; color: var(--accent); word-break: break-all; }
+  .edit-again-btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 20px; padding: 10px 20px; border: 1.5px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font-family: var(--font); font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.12s; }
+  .edit-again-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .sending-overlay { display: none; position: fixed; inset: 0; background: rgba(247,246,243,0.85); z-index: 999; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+  .sending-overlay.visible { display: flex; }
+  .spinner { width: 36px; height: 36px; border: 3px solid var(--accent-border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .sending-text { font-size: 14px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="sending-overlay" id="sendingOverlay"><div class="spinner"></div><div class="sending-text">Saving your calendar...</div></div>
+<div class="top-bar"><div class="logo">matiks<span>.</span></div><div class="month-chip" id="currentMonthChip"></div></div>
+
+<div class="container" id="formContainer">
+  <div class="step-indicator"><div class="step-dot" id="s1"></div><div class="step-dot" id="s2"></div><div class="step-dot" id="s3"></div></div>
+  <div class="welcome"><h1>Plan your posts for the month</h1><p>Tap a date, then pick what you're posting. Come back and edit anytime.</p></div>
+
+  <!-- Netlify hidden form for detection -->
+  <form name="matiks-calendar" netlify netlify-honeypot="bot-field" hidden>
+    <input type="text" name="creator-name" />
+    <input type="text" name="handle" />
+    <input type="text" name="platform" />
+    <input type="text" name="month" />
+    <input type="text" name="schedule" />
+    <input type="text" name="note" />
+  </form>
+
+  <div class="card">
+    <div class="card-label">Your info</div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <input type="text" id="creatorName" placeholder="Your name" autocomplete="name">
+      <input type="text" id="creatorHandle" placeholder="@handle" autocomplete="off" spellcheck="false">
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-label">Platform</div>
+    <div class="platform-grid">
+      <button class="platform-btn" data-platform="Instagram" onclick="selectPlatform(this)"><div class="platform-icon" style="background:#f7e4ef;color:#c13584;">IG</div>Instagram</button>
+      <button class="platform-btn" data-platform="YouTube" onclick="selectPlatform(this)"><div class="platform-icon" style="background:#fde9e7;color:#ff0000;">YT</div>YouTube</button>
+      <button class="platform-btn" data-platform="TikTok" onclick="selectPlatform(this)"><div class="platform-icon" style="background:#ebe9f7;color:#010101;">TT</div>TikTok</button>
+      <button class="platform-btn" data-platform="Twitter" onclick="selectPlatform(this)"><div class="platform-icon" style="background:#e6f3fb;color:#1da1f2;">𝕏</div>X / Twitter</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-label">Your posting schedule</div>
+    <div class="cal-nav">
+      <button class="cal-nav-btn" onclick="changeMonth(-1)">&#8592;</button>
+      <div class="cal-month" id="calMonthLabel"></div>
+      <button class="cal-nav-btn" onclick="changeMonth(1)">&#8594;</button>
+    </div>
+    <div class="type-legend">
+      <div class="type-legend-item"><div class="type-legend-dot" style="background:#2D6A4F;"></div>Dedicated reel</div>
+      <div class="type-legend-item"><div class="type-legend-dot" style="background:#1a6fa8;"></div>Integrated reel</div>
+      <div class="type-legend-item"><div class="type-legend-dot" style="background:#9b4db8;"></div>Story</div>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="hint-row" id="hintRow"><p>Tap any date above to add a post &#8593;</p></div>
+    <div class="entries-list" id="entriesList"></div>
+    <div class="selected-count" id="selectedCount" style="display:none;">
+      <span class="count-text" id="countText">0 posts planned</span>
+      <button class="clear-btn" onclick="clearAll()">Clear all</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-label">Anything to flag? <span style="color:var(--text-light);font-weight:400;text-transform:none;letter-spacing:0;font-size:11px;">— optional</span></div>
+    <textarea id="note" placeholder="e.g. travelling Jun 10–14, might add more in week 3…" rows="3"></textarea>
+  </div>
+  <button class="submit-btn" id="submitBtn" onclick="submitForm()" disabled>Save my calendar</button>
+  <p class="footer-note">Only Matiks managers can see your schedule.<br>Other creators cannot see your dates.</p>
+</div>
+
+<div class="container" id="successContainer" style="display:none;">
+  <div class="success-screen" id="successScreen">
+    <div class="success-icon">&#10003;</div>
+    <h2>You're all set!</h2>
+    <p>Your posting plan for <strong id="successMonth"></strong> has been saved to the Matiks team.</p>
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;text-align:left;">
+      <table class="summary-table"><thead><tr><th>Date</th><th>Content type</th></tr></thead><tbody id="summaryBody"></tbody></table>
+    </div>
+    <div class="edit-link-box"><div class="lbl">Bookmark to update anytime</div><div class="link">gleaming-stroopwafel-94a9c1.netlify.app</div></div>
+    <button class="edit-again-btn" onclick="editAgain()">&#9998; Edit my dates</button>
+    <p style="font-size:12px;color:var(--text-light);margin-top:20px;line-height:1.6;">Changes go live on the manager dashboard immediately.</p>
+  </div>
+</div>
+
+<script>
+  const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const DAYS=['Su','Mo','Tu','We','Th','Fr','Sa'];
+  const TYPES=[
+    {key:'dedicated',label:'Dedicated reel',dot:'#2D6A4F'},
+    {key:'integrated',label:'Integrated reel',dot:'#1a6fa8'},
+    {key:'stories',label:'Story',dot:'#9b4db8'}
+  ];
+  let today=new Date(),viewYear=today.getFullYear(),viewMonth=today.getMonth();
+  let selectedPlatform='',entries=new Map();
+
+  function formatKey(y,m,d){return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;}
+  function parseKey(k){const p=k.split('-');return{y:+p[0],m:+p[1]-1,d:+p[2]};}
+
+  function buildCal(){
+    const grid=document.getElementById('calGrid');
+    document.getElementById('calMonthLabel').textContent=MONTHS[viewMonth]+' '+viewYear;
+    document.getElementById('currentMonthChip').textContent=MONTHS[viewMonth]+' '+viewYear;
+    grid.innerHTML='';
+    DAYS.forEach(d=>{const el=document.createElement('div');el.className='cal-dow';el.textContent=d;grid.appendChild(el);});
+    const firstDay=new Date(viewYear,viewMonth,1).getDay(),dim=new Date(viewYear,viewMonth+1,0).getDate();
+    for(let i=0;i<firstDay;i++){const el=document.createElement('div');el.className='cal-day empty';grid.appendChild(el);}
+    for(let d=1;d<=dim;d++){
+      const el=document.createElement('div');el.className='cal-day';
+      const isPast=new Date(viewYear,viewMonth,d)<new Date(today.getFullYear(),today.getMonth(),today.getDate());
+      const isToday=(d===today.getDate()&&viewMonth===today.getMonth()&&viewYear===today.getFullYear());
+      const key=formatKey(viewYear,viewMonth,d),entry=entries.get(key);
+      if(isPast)el.classList.add('past');else if(isToday)el.classList.add('today');
+      const num=document.createElement('span');num.textContent=d;el.appendChild(num);
+      if(entry){el.classList.add('selected');if(entry.type){const ti=TYPES.find(t=>t.key===entry.type);const dot=document.createElement('div');dot.className='type-dot';dot.style.background=ti?ti.dot:'var(--accent)';el.appendChild(dot);}}
+      if(!isPast)el.onclick=()=>toggleDate(key,d);
+      grid.appendChild(el);
+    }
+  }
+
+  function toggleDate(key,d){if(entries.has(key)){entries.delete(key);}else{const{y,m}=parseKey(key);entries.set(key,{key,y,m,d,type:null});}buildCal();renderEntries();checkSubmit();}
+  function setType(key,tk){if(entries.has(key)){entries.get(key).type=tk;buildCal();renderEntries();checkSubmit();}}
+  function removeEntry(key){entries.delete(key);buildCal();renderEntries();checkSubmit();}
+  function clearAll(){entries.clear();buildCal();renderEntries();checkSubmit();}
+
+  function renderEntries(){
+    const list=document.getElementById('entriesList'),countDiv=document.getElementById('selectedCount'),
+    countText=document.getElementById('countText'),hintRow=document.getElementById('hintRow');
+    list.innerHTML='';
+    const sorted=Array.from(entries.values()).sort((a,b)=>a.key.localeCompare(b.key));
+    if(!sorted.length){hintRow.style.display='flex';countDiv.style.display='none';return;}
+    hintRow.style.display='none';countDiv.style.display='flex';
+    countText.textContent=sorted.length+(sorted.length===1?' post planned':' posts planned');
+    sorted.forEach(entry=>{
+      const row=document.createElement('div');row.className='entry-row';
+      const badge=document.createElement('div');badge.className='entry-date-badge';
+      badge.textContent=MONTHS[entry.m].slice(0,3)+' '+entry.d;row.appendChild(badge);
+      const group=document.createElement('div');group.className='entry-type-group';
+      TYPES.forEach(t=>{const pill=document.createElement('button');pill.className='type-pill'+(entry.type===t.key?' selected':'');pill.textContent=t.label;pill.onclick=()=>setType(entry.key,t.key);group.appendChild(pill);});
+      row.appendChild(group);
+      const rm=document.createElement('button');rm.className='entry-remove';rm.innerHTML='&times;';rm.onclick=()=>removeEntry(entry.key);row.appendChild(rm);
+      list.appendChild(row);
+    });
+    updateStepDots();
+  }
+
+  function selectPlatform(btn){document.querySelectorAll('.platform-btn').forEach(b=>b.classList.remove('selected'));btn.classList.add('selected');selectedPlatform=btn.dataset.platform;updateStepDots();checkSubmit();}
+  function updateStepDots(){const name=document.getElementById('creatorName').value.trim();document.getElementById('s1').style.background=name?'var(--accent)':'var(--border)';document.getElementById('s2').style.background=selectedPlatform?'var(--accent)':'var(--border)';document.getElementById('s3').style.background=entries.size>0?'var(--accent)':'var(--border)';}
+  function checkSubmit(){const name=document.getElementById('creatorName').value.trim();document.getElementById('submitBtn').disabled=!(name&&selectedPlatform&&entries.size>0);}
+  document.getElementById('creatorName').addEventListener('input',()=>{updateStepDots();checkSubmit();});
+  function changeMonth(dir){viewMonth+=dir;if(viewMonth>11){viewMonth=0;viewYear++;}if(viewMonth<0){viewMonth=11;viewYear--;}buildCal();}
+
+  async function submitForm(){
+    const name=document.getElementById('creatorName').value.trim();
+    const handle=document.getElementById('creatorHandle').value.trim()||name.toLowerCase().replace(/\s+/g,'-');
+    const note=document.getElementById('note').value.trim();
+    const sorted=Array.from(entries.values()).sort((a,b)=>a.key.localeCompare(b.key));
+    const month=MONTHS[viewMonth]+' '+viewYear;
+
+    // Build a readable schedule string
+    const scheduleText=sorted.map(e=>{
+      const ti=e.type?TYPES.find(t=>t.key===e.type):null;
+      return MONTHS[e.m].slice(0,3)+' '+e.d+': '+(ti?ti.label:'Not specified');
+    }).join(' | ');
+
+    document.getElementById('sendingOverlay').classList.add('visible');
+    document.getElementById('submitBtn').disabled=true;
+
+    try {
+      // Submit to Netlify Forms
+      const formData=new FormData();
+      formData.append('form-name','matiks-calendar');
+      formData.append('creator-name',name);
+      formData.append('handle',handle);
+      formData.append('platform',selectedPlatform);
+      formData.append('month',month);
+      formData.append('schedule',scheduleText);
+      formData.append('note',note||'');
+
+      const res=await fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(formData).toString()});
+
+      document.getElementById('sendingOverlay').classList.remove('visible');
+
+      if(res.ok){
+        document.getElementById('formContainer').style.display='none';
+        document.getElementById('successContainer').style.display='block';
+        document.getElementById('successScreen').style.display='block';
+        document.getElementById('successMonth').textContent=month;
+        const tbody=document.getElementById('summaryBody');tbody.innerHTML='';
+        sorted.forEach(entry=>{
+          const tr=document.createElement('tr');
+          const ti=entry.type?TYPES.find(t=>t.key===entry.type):null;
+          tr.innerHTML=`<td style="font-family:var(--mono);font-size:12px;">${MONTHS[entry.m].slice(0,3)} ${entry.d}</td><td style="display:flex;align-items:center;gap:6px;padding:8px 10px;">${ti?`<span style="width:7px;height:7px;border-radius:50%;background:${ti.dot};flex-shrink:0;display:inline-block;"></span>${ti.label}`:'<span style="color:#AEAB9F;font-size:12px;">Not specified</span>'}</td>`;
+          tbody.appendChild(tr);
+        });
+        window.scrollTo({top:0,behavior:'smooth'});
+      } else {
+        throw new Error('Form submission failed');
+      }
+    } catch(err){
+      document.getElementById('sendingOverlay').classList.remove('visible');
+      document.getElementById('submitBtn').disabled=false;
+      alert('Could not save. Please try again.');
+    }
+  }
+
+  function editAgain(){document.getElementById('formContainer').style.display='block';document.getElementById('successContainer').style.display='none';window.scrollTo({top:0,behavior:'smooth'});}
+  buildCal();renderEntries();
+</script>
+</body>
+</html>
